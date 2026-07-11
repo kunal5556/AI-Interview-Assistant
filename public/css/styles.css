@@ -1,0 +1,77 @@
+body {
+  min-height: 100vh;
+  background-color: #f5f7fb;
+  color: #1f2937;
+  font-family: Arial, sans-serif;
+}
+
+.app-header {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.navbar-brand {
+  color: #1d4ed8;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.navbar-brand:hover {
+  color: #1e40af;
+}
+
+.hero-section {
+  min-height: calc(100vh - 128px);
+  padding: 3rem 0;
+}
+
+.hero-card {
+  max-width: 680px;
+  padding: 3rem 2rem;
+  background-color: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(31, 41, 55, 0.1);
+}
+
+.hero-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 1.5rem;
+  border-radius: 50%;
+  background-color: #dbeafe;
+  color: #1d4ed8;
+  font-size: 1.8rem;
+}
+
+.hero-card h1 {
+  margin-bottom: 1rem;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 700;
+}
+
+.hero-card p {
+  margin-bottom: 2rem;
+  color: #4b5563;
+}
+
+.btn-primary {
+  padding: 0.75rem 1.4rem;
+  border-color: #1d4ed8;
+  background-color: #1d4ed8;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  border-color: #1e40af;
+  background-color: #1e40af;
+}
+
+.app-footer {
+  padding: 1.25rem 0;
+  background-color: #ffffff;
+  border-top: 1px solid #e5e7eb;
+  color: #6b7280;
+}
