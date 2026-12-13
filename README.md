@@ -4,6 +4,8 @@ A web app for practicing job interviews out loud. You pick a role, an AI intervi
 
 The project is a server-rendered Node.js app (Express + EJS) that follows the MVC pattern and stores everything in MongoDB.
 
+**Live demo:** <https://ai-interview-assistant-vvdl.onrender.com> (free hosting, so the first request after a quiet period can take about a minute)
+
 ## Features
 
 - **Interview setup** – name, job role (free text with suggestions), experience level (Entry / Mid / Senior) and number of questions (3, 5 or 7). The form is validated in the browser and again on the server with Joi.
@@ -245,6 +247,36 @@ The tests cover the interview model methods, the Joi validators, AI response par
 3. Read the score and feedback, then go to the **Next question**.
 4. After the last question, open **View your report**. You can also press **End interview** at any point to get a report of the questions answered so far.
 5. Find past interviews under **History**.
+
+## Deployment
+
+The live version runs on free tiers only:
+
+| Part | Service | Settings |
+| --- | --- | --- |
+| Web app (frontend and backend together) | Render web service, Free instance, Singapore | Build: `npm ci && python3 --version`, Start: `npm start` |
+| Database | MongoDB Atlas M0 (free) cluster, AWS Singapore | Database `ai_interview_assistant`, one database user with read/write access |
+| AI | Groq (optional until you add a key) | – |
+
+Render also sets up Python 3 for Node services (the build log shows `Python 3.14.10`), so the analysis script works without extra setup. The `python3 --version` in the build command prints that version as a quick check.
+
+Environment variables set on Render:
+
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` (secure cookies behind Render's HTTPS proxy) |
+| `SESSION_SECRET` | Random value created with Render's **Generate** button |
+| `MONGODB_URI` | Atlas connection string ending in `/ai_interview_assistant?retryWrites=true&w=majority` |
+| `TZ` | `Asia/Kolkata`, so dates on reports show Indian time |
+| `AI_API_KEY` | Not set yet. Add it to enable interviews |
+
+Atlas allows connections from `0.0.0.0/0` because Render's free instances do not have fixed IP addresses. Access is protected by the database user's password.
+
+### Updating the deployment
+
+- **Turn on interviews:** in the Render dashboard open the service, go to **Environment**, add `AI_API_KEY`, and save. Render restarts the service with the new value.
+- **Deploy new code:** the service is connected to the public GitHub URL, so pushes are not deployed automatically. After pushing, click **Manual Deploy → Deploy latest commit** in Render.
+- **Free tier behaviour:** the service sleeps after 15 minutes without traffic and takes roughly a minute to wake up. Rate-limit counters are reset when it restarts.
 
 ## Troubleshooting
 
