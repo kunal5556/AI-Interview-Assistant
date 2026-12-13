@@ -14,17 +14,6 @@ const config = {
   pythonCommand: process.env.PYTHON_COMMAND || (process.platform === "win32" ? "python" : "python3")
 };
 
-const getMissingSettings = () => {
-  const missing = [];
+const isAiConfigured = () => Boolean(config.ai.apiKey);
 
-  if (!config.sessionSecret) {
-    missing.push("SESSION_SECRET");
-  }
-  if (!config.ai.apiKey) {
-    missing.push("AI_API_KEY");
-  }
-
-  return missing;
-};
-
-module.exports = { config, getMissingSettings };
+module.exports = { config, isAiConfigured };

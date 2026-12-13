@@ -1,9 +1,16 @@
-const { config } = require("../config");
+const { config, isAiConfigured } = require("../config");
 const createError = require("../utils/createError");
 
 const REQUEST_TIMEOUT_MS = 60000;
 
 const sendAiRequest = async (endpoint, options) => {
+  if (!isAiConfigured()) {
+    throw createError(
+      503,
+      "The AI service is not set up yet. Add AI_API_KEY to the server's settings (the .env file when running locally) and restart the server."
+    );
+  }
+
   let response;
 
   try {

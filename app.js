@@ -3,7 +3,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 const session = require("express-session");
 const { MongoStore } = require("connect-mongo");
-const { config, getMissingSettings } = require("./config");
+const { config, isAiConfigured } = require("./config");
 const interviewRoutes = require("./routes/interviewRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandlers");
 const viewHelpers = require("./utils/viewHelpers");
@@ -15,6 +15,7 @@ const app = express();
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 Object.assign(app.locals, viewHelpers);
+app.locals.isAiConfigured = isAiConfigured();
 
 if (config.isProduction) {
   app.set("trust proxy", 1);
@@ -59,12 +60,14 @@ const setUpMiddlewareAndRoutes = () => {
 };
 
 const startServer = async () => {
-  const missingSettings = getMissingSettings();
-
-  if (missingSettings.length > 0) {
-    console.error(`Missing required settings: ${missingSettings.join(", ")}`);
+  if (!config.sessionSecret) {
+    console.error("Missing required setting: SESSION_SECRET");
     console.error("Copy .env.example to .env and fill in the values, then start the server again.");
     process.exit(1);
+  }
+
+  if (!isAiConfigured()) {
+    console.warn("AI_API_KEY is not set. The app will run, but new interviews and answers need it.");
   }
 
   await connectToDatabase();

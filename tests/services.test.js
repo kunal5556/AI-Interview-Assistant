@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { parseEvaluation } = require("../services/aiService");
+const { config } = require("../config");
+const { parseEvaluation, generateQuestion } = require("../services/aiService");
 const { calculateAnswerMetrics } = require("../services/metricsService");
 
 test("a valid AI evaluation is parsed and the score is clamped", () => {
@@ -12,6 +13,18 @@ test("a valid AI evaluation is parsed and the score is clamped", () => {
 test("an AI evaluation without feedback is rejected instead of guessed", () => {
   assert.throws(() => parseEvaluation('{"score": 80}'), { status: 502 });
   assert.throws(() => parseEvaluation("not json"), { status: 502 });
+});
+
+test("AI calls stop with a setup message when no API key is configured", async () => {
+  const savedKey = config.ai.apiKey;
+  config.ai.apiKey = "";
+
+  await assert.rejects(
+    generateQuestion({ jobRole: "Tester", experienceLevel: "Senior", questions: [] }),
+    { status: 503 }
+  );
+
+  config.ai.apiKey = savedKey;
 });
 
 test("the Python script reports word counts, filler words and repeated words", async () => {

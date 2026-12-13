@@ -38,6 +38,11 @@
     data-answered-count="<%= questionNumber - 1 %>"
     data-total-questions="<%= interview.totalQuestions %>"
   >
+    <% if (!isAiConfigured) { %>
+      <div class="alert alert-warning" role="status">
+        Answers can't be reviewed right now because no AI API key is set on the server.
+      </div>
+    <% } %>
     <div id="answerError" class="alert alert-danger" role="alert" hidden></div>
 
     <div data-state="idle">

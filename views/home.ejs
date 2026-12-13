@@ -39,6 +39,13 @@
       <section class="panel" aria-labelledby="setupTitle">
         <h2 id="setupTitle" class="panel-title">Set up your interview</h2>
 
+        <% if (!isAiConfigured) { %>
+          <div class="alert alert-warning" role="status">
+            Interviews can't start yet because no AI API key is set. Add <code>AI_API_KEY</code> to the
+            server's settings and restart it. Your history and reports still work.
+          </div>
+        <% } %>
+
         <% if (errors.general) { %>
           <div class="alert alert-danger" role="alert"><%= errors.general %></div>
         <% } %>
@@ -126,7 +133,7 @@
             <% } %>
           </fieldset>
 
-          <button class="btn btn-primary w-100" type="submit">Start interview</button>
+          <button class="btn btn-primary w-100" type="submit" <%= isAiConfigured ? "" : "disabled" %>>Start interview</button>
           <p class="form-hint mt-3 mb-0">
             <i class="fa-solid fa-microphone me-1" aria-hidden="true"></i>
             A microphone is recommended, but you can also type your answers.
