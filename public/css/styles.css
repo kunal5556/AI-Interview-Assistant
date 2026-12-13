@@ -381,6 +381,11 @@ legend.form-label {
   font-size: 0.95rem;
 }
 
+.alert code {
+  color: inherit;
+  font-weight: 600;
+}
+
 .steps {
   display: grid;
   gap: 1.5rem;
