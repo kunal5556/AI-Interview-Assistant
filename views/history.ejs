@@ -1,0 +1,64 @@
+<%- include("partials/header") %>
+
+<div class="container container-medium">
+  <header class="page-header">
+    <div>
+      <h1 class="page-title">Your interviews</h1>
+      <p class="meta">
+        This list is linked to your browser, so it won't show on other devices or after you clear your cookies.
+      </p>
+    </div>
+    <a class="btn btn-primary" href="/">New interview</a>
+  </header>
+
+  <% if (interviews.length === 0) { %>
+    <section class="panel empty-state">
+      <span class="empty-state-icon" aria-hidden="true"><i class="fa-regular fa-folder-open"></i></span>
+      <h2 class="section-title">No interviews yet</h2>
+      <p class="meta mb-4">Your practice interviews and their reports will be listed here.</p>
+      <a class="btn btn-primary" href="/">Start your first interview</a>
+    </section>
+  <% } else { %>
+    <ul class="interview-list">
+      <% interviews.forEach((interview) => { %>
+        <% const isCompleted = interview.status === "completed"; %>
+        <% const pageUrl = isCompleted ? `/interviews/${interview.id}/result` : `/interviews/${interview.id}`; %>
+        <li class="interview-row">
+          <div class="interview-row-main">
+            <a class="interview-row-title" href="<%= pageUrl %>"><%= interview.jobRole %></a>
+            <p class="meta">
+              <%= interview.candidateName %> · <%= interview.experienceLevel %> · <%= formatDate(interview.createdAt) %>
+            </p>
+          </div>
+          <div class="interview-row-progress">
+            <span class="status-badge <%= isCompleted ? 'status-completed' : 'status-in-progress' %>">
+              <%= isCompleted ? "Completed" : "In progress" %>
+            </span>
+            <span><%= interview.getAnsweredQuestions().length %> of <%= interview.totalQuestions %> answered</span>
+          </div>
+          <% if (interview.overallScore === null) { %>
+            <span class="score-pill score-none" title="No answers yet">–</span>
+          <% } else { %>
+            <span class="score-pill score-<%= getScoreLevel(interview.overallScore) %>" title="Average score">
+              <%= interview.overallScore %>
+            </span>
+          <% } %>
+          <div class="interview-row-actions">
+            <a class="btn btn-quiet btn-sm" href="<%= pageUrl %>"><%= isCompleted ? "View report" : "Continue" %></a>
+            <form
+              method="post"
+              action="/interviews/<%= interview.id %>/delete"
+              data-confirm="Delete this interview and its report? This can't be undone."
+            >
+              <button class="btn btn-icon" type="submit" aria-label="Delete <%= interview.jobRole %> interview">
+                <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+              </button>
+            </form>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</div>
+
+<%- include("partials/footer") %>

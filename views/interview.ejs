@@ -1,49 +1,117 @@
-<%- include("partials/header", { title: "Practice Interview" }) %>
+<%- include("partials/header") %>
 
-<main class="py-5">
-  <div class="container">
-    <div class="row justify-content-center">
-      <div class="col-lg-8">
-        <div class="bg-white rounded-4 shadow-sm p-4 p-md-5">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <p id="questionLabel" class="text-primary fw-semibold mb-0">Question <%= typeof questionNumber !== "undefined" ? questionNumber : 1 %></p>
-            <div>
-              <span id="scoreBadge" class="badge bg-secondary me-2">Overall Score: <%= typeof score !== "undefined" ? score : "-" %></span>
-              <a href="/interview/result" class="btn btn-success btn-sm me-1"><i class="fa-solid fa-flag-checkered me-1"></i>Finish</a>
-              <a href="/interview/reset" class="btn btn-outline-secondary btn-sm">Reset</a>
-            </div>
-          </div>
-          <h1 id="questionText" class="h2 mb-3"><%= typeof currentQuestion !== "undefined" ? currentQuestion : "Tell me about yourself." %></h1>
-          <p class="text-secondary mb-4">Record your answer when you are ready. Your recording will be uploaded and evaluated after you stop it.</p>
-          <button id="recordButton" class="btn btn-primary btn-lg" type="button">
-            <i class="fa-solid fa-microphone"></i>
-            Record Answer
-          </button>
-          <p id="recordingStatus" class="mt-3 mb-0" aria-live="polite">Press the button to begin recording.</p>
-          <div id="transcriptContainer" class="d-none mt-4 p-3 bg-light border rounded-3 text-start">
-            <p class="text-primary fw-semibold mb-1">Transcribed Answer:</p>
-            <p id="transcriptText" class="mb-0 text-dark"></p>
-          </div>
-          <div id="evaluationContainer" class="d-none mt-3 p-3 bg-white border rounded-3 text-start shadow-sm">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="fw-semibold text-success"><i class="fa-solid fa-check-circle me-1"></i>AI Evaluation</span>
-              <span id="evaluationScore" class="badge bg-primary">Score: -</span>
-            </div>
-            <p id="evaluationFeedback" class="mb-3 text-secondary"></p>
-            <div class="d-flex gap-2">
-              <button id="nextQuestionButton" class="btn btn-primary btn-sm" type="button">
-                Next Question <i class="fa-solid fa-arrow-right ms-1"></i>
-              </button>
-              <a href="/interview/result" class="btn btn-outline-success btn-sm">
-                Finish & View Results <i class="fa-solid fa-chart-simple ms-1"></i>
-              </a>
-            </div>
-          </div>
-        </div>
+<div class="container container-narrow">
+  <div class="interview-header">
+    <div>
+      <p class="eyebrow"><%= interview.jobRole %> · <%= interview.experienceLevel %></p>
+      <p class="meta">
+        Question <strong id="questionNumber"><%= questionNumber %></strong> of <%= interview.totalQuestions %>
+        <span class="meta-divider" aria-hidden="true">·</span>
+        Average score <strong id="overallScore"><%= interview.overallScore ?? "–" %></strong>
+      </p>
+    </div>
+    <form
+      id="endInterviewForm"
+      method="post"
+      action="/interviews/<%= interview.id %>/finish"
+      data-confirm="End the interview now? Your report will only include the questions you have already answered."
+    >
+      <button class="btn btn-quiet btn-sm" type="submit">End interview</button>
+    </form>
+  </div>
+
+  <div class="progress-track" aria-hidden="true">
+    <div
+      id="progressFill"
+      class="progress-fill"
+      style="width: <%= Math.round(((questionNumber - 1) / interview.totalQuestions) * 100) %>%"
+    ></div>
+  </div>
+
+  <h1 id="questionText" class="question-text" tabindex="-1"><%= currentQuestion.question %></h1>
+
+  <section
+    id="answerPanel"
+    class="panel"
+    aria-label="Your answer"
+    data-answer-url="/interviews/<%= interview.id %>/answers"
+    data-answered-count="<%= questionNumber - 1 %>"
+    data-total-questions="<%= interview.totalQuestions %>"
+  >
+    <div id="answerError" class="alert alert-danger" role="alert" hidden></div>
+
+    <div data-state="idle">
+      <div class="answer-actions">
+        <button id="startRecordingButton" class="btn btn-primary btn-record" type="button">
+          <i class="fa-solid fa-microphone me-2" aria-hidden="true"></i>Start recording
+        </button>
+        <button id="showTypingButton" class="btn btn-text" type="button">Type your answer instead</button>
+      </div>
+      <p class="form-hint mt-3 mb-0">
+        Take a moment to think, then answer as you would in a real interview. Recordings stop automatically after 5 minutes.
+      </p>
+    </div>
+
+    <div data-state="recording" hidden>
+      <p class="recording-indicator" aria-live="polite">
+        <span class="recording-dot" aria-hidden="true"></span>
+        Recording <span id="recordingTimer">0:00</span>
+      </p>
+      <div class="answer-actions">
+        <button id="stopRecordingButton" class="btn btn-primary" type="button">
+          <i class="fa-solid fa-stop me-2" aria-hidden="true"></i>Stop and submit
+        </button>
+        <button id="discardRecordingButton" class="btn btn-quiet" type="button">Discard</button>
       </div>
     </div>
-  </div>
-</main>
+
+    <form id="typedAnswerForm" data-state="typing" hidden>
+      <p id="recordingUnsupported" class="form-hint" hidden>
+        Voice recording is not available in this browser, so please type your answers.
+      </p>
+      <label class="form-label" for="typedAnswer">Your answer</label>
+      <textarea
+        id="typedAnswer"
+        class="form-control"
+        name="answer"
+        rows="7"
+        minlength="10"
+        maxlength="4000"
+        required
+      ></textarea>
+      <div class="answer-actions mt-3">
+        <button class="btn btn-primary" type="submit">Submit answer</button>
+        <button id="showRecordingButton" class="btn btn-text" type="button">Use the microphone instead</button>
+      </div>
+    </form>
+
+    <div data-state="processing" class="processing" role="status" hidden>
+      <span class="spinner-border" aria-hidden="true"></span>
+      <div>
+        <p class="processing-title">Reviewing your answer</p>
+        <p class="form-hint mb-0">This usually takes a few seconds.</p>
+      </div>
+    </div>
+
+    <div data-state="feedback" hidden>
+      <div class="feedback-header">
+        <h2 class="panel-title mb-0">Feedback</h2>
+        <span id="answerScore" class="score-pill"></span>
+      </div>
+      <p id="feedbackText" class="feedback-text"></p>
+      <h3 class="small-label">What you said</h3>
+      <p id="answerText" class="answer-text"></p>
+      <div class="answer-actions">
+        <button id="nextQuestionButton" class="btn btn-primary" type="button">
+          Next question<i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i>
+        </button>
+        <a id="viewReportLink" class="btn btn-primary" href="/interviews/<%= interview.id %>/result" hidden>
+          View your report<i class="fa-solid fa-arrow-right ms-2" aria-hidden="true"></i>
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
 
 <script src="/js/interview.js"></script>
 <%- include("partials/footer") %>

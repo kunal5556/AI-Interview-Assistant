@@ -1,94 +1,141 @@
-<%- include("partials/header", { title: title }) %>
+<%- include("partials/header") %>
 
-<main class="py-5">
-  <div class="container">
-    <div class="row justify-content-center">
-      <div class="col-lg-10">
-        <div class="bg-white rounded-4 shadow-sm p-4 p-md-5 mb-4">
-          <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom">
-            <div>
-              <p class="text-primary fw-semibold mb-1">Evaluation Summary</p>
-              <h1 class="h2 mb-0"><%= interview && interview.candidateName ? interview.candidateName : "Candidate" %>'s Interview Report</h1>
-            </div>
-            <div class="mt-3 mt-md-0 text-md-end">
-              <span class="d-block text-secondary small">Overall Score</span>
-              <span class="badge bg-primary fs-3 px-3 py-2">
-                <%= interview && typeof interview.finalScore === "number" ? interview.finalScore : 0 %> / 100
-              </span>
-            </div>
+<div class="container container-medium">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Interview report</p>
+      <h1 class="page-title"><%= interview.jobRole %></h1>
+      <p class="meta">
+        <%= interview.candidateName %> · <%= interview.experienceLevel %> · <%= formatDate(interview.createdAt) %>
+      </p>
+    </div>
+    <div class="header-actions no-print">
+      <% if (interview.status === "in-progress") { %>
+        <a class="btn btn-primary" href="/interviews/<%= interview.id %>">Continue interview</a>
+      <% } %>
+      <% if (answeredQuestions.length > 0) { %>
+        <button class="btn btn-quiet" type="button" data-print>
+          <i class="fa-solid fa-print me-2" aria-hidden="true"></i>Print
+        </button>
+      <% } %>
+    </div>
+  </header>
+
+  <% if (answeredQuestions.length === 0) { %>
+    <section class="panel empty-state">
+      <span class="empty-state-icon" aria-hidden="true"><i class="fa-regular fa-comment"></i></span>
+      <h2 class="section-title">No answers yet</h2>
+      <p class="meta mb-4">
+        <% if (interview.status === "in-progress") { %>
+          Answer at least one question and your feedback will show up here.
+        <% } else { %>
+          This interview was ended before any question was answered.
+        <% } %>
+      </p>
+      <a class="btn btn-primary" href="/">Start a new interview</a>
+    </section>
+  <% } else { %>
+    <section class="panel summary">
+      <div class="summary-score score-<%= getScoreLevel(interview.overallScore) %>">
+        <span class="summary-score-value"><%= interview.overallScore %></span>
+        <span class="summary-score-max">/100</span>
+      </div>
+      <div>
+        <h2 class="section-title"><%= getScoreSummary(interview.overallScore) %></h2>
+        <p class="meta">
+          Average score across <%= answeredQuestions.length %> of <%= interview.totalQuestions %> questions.
+          <% if (interview.status === "in-progress") { %>This interview is still in progress.<% } %>
+        </p>
+      </div>
+    </section>
+
+    <section class="report-section" aria-labelledby="speakingTitle">
+      <h2 id="speakingTitle" class="section-title">How you answered</h2>
+      <p class="section-subtitle">Word-level analysis of all your answers, calculated by the project's Python script.</p>
+
+      <% if (metrics) { %>
+        <dl class="stat-row">
+          <div>
+            <dt>Total words</dt>
+            <dd><%= metrics.totalWords %></dd>
           </div>
-
-          <h2 class="h5 fw-bold mb-3">
-            <i class="fa-solid fa-chart-simple text-primary me-2"></i>Speech & Answer Analytics (Python Engine)
-          </h2>
-          <div class="row g-3 mb-5">
-            <div class="col-sm-4">
-              <div class="p-3 bg-light rounded-3 border text-center">
-                <span class="d-block text-secondary small mb-1">Total Words</span>
-                <span class="fs-4 fw-bold text-dark"><%= metrics && metrics.wordCount ? metrics.wordCount : 0 %></span>
-              </div>
-            </div>
-            <div class="col-sm-4">
-              <div class="p-3 bg-light rounded-3 border text-center">
-                <span class="d-block text-secondary small mb-1">Unique Words</span>
-                <span class="fs-4 fw-bold text-dark"><%= metrics && metrics.uniqueWordCount ? metrics.uniqueWordCount : 0 %></span>
-              </div>
-            </div>
-            <div class="col-sm-4">
-              <div class="p-3 bg-light rounded-3 border text-center">
-                <span class="d-block text-secondary small mb-1">Avg Word Length</span>
-                <span class="fs-4 fw-bold text-dark"><%= metrics && metrics.averageWordLength ? metrics.averageWordLength : 0 %> chars</span>
-              </div>
-            </div>
+          <div>
+            <dt>Words per answer</dt>
+            <dd><%= metrics.averageWordsPerAnswer %></dd>
           </div>
+          <div>
+            <dt>Unique words</dt>
+            <dd><%= metrics.uniqueWords %></dd>
+          </div>
+          <div>
+            <dt>Filler words</dt>
+            <dd><%= metrics.fillerWordCount %></dd>
+          </div>
+        </dl>
 
-          <h2 class="h5 fw-bold mb-3">
-            <i class="fa-solid fa-list-check text-primary me-2"></i>Question Breakdown
-          </h2>
-
-          <% if (interview && interview.questions && interview.questions.length > 0) { %>
-            <div class="d-flex flex-column gap-4">
-              <% interview.questions.forEach((q, index) => { %>
-                <div class="border rounded-3 p-4 bg-light">
-                  <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h3 class="h6 fw-bold mb-0 text-dark">
-                      Question <%= index + 1 %>: <%= q.question %>
-                    </h3>
-                    <% if (q.evaluation && typeof q.evaluation.score === "number") { %>
-                      <span class="badge bg-primary ms-2"><%= q.evaluation.score %> / 100</span>
-                    <% } else { %>
-                      <span class="badge bg-secondary ms-2">Pending</span>
-                    <% } %>
-                  </div>
-
-                  <div class="mt-3">
-                    <p class="fw-semibold text-secondary small mb-1">Your Transcribed Answer:</p>
-                    <p class="mb-3 text-dark">
-                      <%= q.answer && q.answer.trim() !== "" ? q.answer : "No answer recorded." %>
-                    </p>
-                  </div>
-
-                  <% if (q.evaluation && q.evaluation.feedback) { %>
-                    <div class="p-3 bg-white rounded border-start border-primary border-4">
-                      <p class="fw-semibold text-primary small mb-1"><i class="fa-solid fa-robot me-1"></i>AI Feedback:</p>
-                      <p class="mb-0 text-secondary"><%= q.evaluation.feedback %></p>
-                    </div>
-                  <% } %>
-                </div>
-              <% }) %>
-            </div>
-          <% } else { %>
-            <p class="text-secondary">No questions were recorded during this interview session.</p>
-          <% } %>
-
-          <div class="d-flex justify-content-end gap-2 mt-5 pt-3 border-top">
-            <a href="/" class="btn btn-outline-secondary">Return Home</a>
-            <a href="/interview/reset" class="btn btn-primary">Start New Interview</a>
+        <div class="word-lists">
+          <div>
+            <h3 class="small-label">Most repeated words</h3>
+            <% if (metrics.mostRepeatedWords.length > 0) { %>
+              <ul class="chip-list">
+                <% metrics.mostRepeatedWords.forEach((item) => { %>
+                  <li class="chip"><%= item.word %><span>×<%= item.count %></span></li>
+                <% }) %>
+              </ul>
+            <% } else { %>
+              <p class="meta">No word stood out as repeated.</p>
+            <% } %>
+          </div>
+          <div>
+            <h3 class="small-label">Filler words used</h3>
+            <% if (metrics.fillerWordCount > 0) { %>
+              <ul class="chip-list">
+                <% Object.entries(metrics.fillerWords).forEach(([word, count]) => { %>
+                  <li class="chip"><%= word %><span>×<%= count %></span></li>
+                <% }) %>
+              </ul>
+            <% } else { %>
+              <p class="meta">None detected. Nicely done.</p>
+            <% } %>
           </div>
         </div>
-      </div>
+      <% } else { %>
+        <div class="alert alert-warning mb-0" role="status">
+          The answer analysis could not run. Make sure Python 3 is installed and reachable on the server
+          (see PYTHON_COMMAND in the README).
+        </div>
+      <% } %>
+    </section>
+
+    <section class="report-section" aria-labelledby="breakdownTitle">
+      <h2 id="breakdownTitle" class="section-title">Question by question</h2>
+      <p class="section-subtitle">The interviewer's score and feedback for each answer.</p>
+
+      <ol class="question-list">
+        <% answeredQuestions.forEach((item, index) => { %>
+          <li class="panel question-item">
+            <div class="question-item-header">
+              <span class="question-index">Q<%= index + 1 %></span>
+              <h3><%= item.question %></h3>
+              <span class="score-pill score-<%= getScoreLevel(item.score) %>"><%= item.score %></span>
+            </div>
+            <h4 class="small-label">
+              Your answer
+              <span class="answer-type"><%= item.answerType === "voice" ? "transcribed from voice" : "typed" %></span>
+            </h4>
+            <p class="answer-text"><%= item.answer %></p>
+            <h4 class="small-label">Feedback</h4>
+            <p class="feedback-text mb-0"><%= item.feedback %></p>
+          </li>
+        <% }) %>
+      </ol>
+    </section>
+
+    <div class="page-actions no-print">
+      <a class="btn btn-primary" href="/">Start another interview</a>
+      <a class="btn btn-quiet" href="/interviews">All interviews</a>
     </div>
-  </div>
-</main>
+  <% } %>
+</div>
 
 <%- include("partials/footer") %>
