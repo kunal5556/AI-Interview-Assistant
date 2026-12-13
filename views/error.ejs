@@ -1,0 +1,13 @@
+<%- include("partials/header") %>
+
+<div class="container container-narrow error-page">
+  <p class="error-code"><%= status %></p>
+  <h1 class="page-title"><%= title %></h1>
+  <p class="lead-text mb-4"><%= message %></p>
+  <div class="page-actions justify-content-center">
+    <a class="btn btn-primary" href="/">Go to the home page</a>
+    <a class="btn btn-quiet" href="/interviews">Your interviews</a>
+  </div>
+</div>
+
+<%- include("partials/footer") %>

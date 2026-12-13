@@ -1,19 +1,140 @@
-<%- include("partials/header", { title: "AI Interview Assistant" }) %>
+<%- include("partials/header") %>
 
-<main class="hero-section d-flex align-items-center">
-  <div class="container">
-    <div class="hero-card text-center mx-auto">
-      <div class="hero-icon">
-        <i class="fa-solid fa-microphone-lines"></i>
-      </div>
-      <h1>Practice interviews with confidence</h1>
-      <p class="lead">Get ready for your next opportunity by practicing interview questions in a simple guided space.</p>
-      <a class="btn btn-primary btn-lg" href="/interview">
-        Start Interview
-        <i class="fa-solid fa-arrow-right"></i>
-      </a>
+<div class="container">
+  <div class="row g-5 align-items-start">
+    <div class="col-lg-6">
+      <p class="eyebrow">Mock interview practice</p>
+      <h1 class="hero-title">Practice answering out loud before the real interview.</h1>
+      <p class="lead-text">
+        Tell us the role you are preparing for and an AI interviewer asks you one question at a time.
+        Answer with your voice or by typing, and get a score with specific feedback after every answer.
+      </p>
+
+      <ol class="steps">
+        <li>
+          <span class="step-number">1</span>
+          <div>
+            <h2>Set up</h2>
+            <p>Pick the job role, your experience level and how many questions you want.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-number">2</span>
+          <div>
+            <h2>Answer</h2>
+            <p>Record your answer. It is transcribed with Whisper and reviewed by the AI interviewer.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-number">3</span>
+          <div>
+            <h2>Review</h2>
+            <p>Read the report: every answer with its score and feedback, plus an analysis of how you spoke.</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="col-lg-5 offset-lg-1">
+      <section class="panel" aria-labelledby="setupTitle">
+        <h2 id="setupTitle" class="panel-title">Set up your interview</h2>
+
+        <% if (errors.general) { %>
+          <div class="alert alert-danger" role="alert"><%= errors.general %></div>
+        <% } %>
+
+        <form method="post" action="/interviews" data-loading-text="Preparing your first question...">
+          <div class="mb-3">
+            <label class="form-label" for="candidateName">Your name</label>
+            <input
+              class="form-control <%= errors.candidateName ? 'is-invalid' : '' %>"
+              id="candidateName"
+              name="candidateName"
+              value="<%= form.candidateName %>"
+              autocomplete="name"
+              minlength="2"
+              maxlength="60"
+              required
+            >
+            <% if (errors.candidateName) { %>
+              <div class="invalid-feedback"><%= errors.candidateName %></div>
+            <% } %>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="jobRole">Job role</label>
+            <input
+              class="form-control <%= errors.jobRole ? 'is-invalid' : '' %>"
+              id="jobRole"
+              name="jobRole"
+              value="<%= form.jobRole %>"
+              list="roleSuggestions"
+              placeholder="e.g. Backend Developer"
+              minlength="2"
+              maxlength="80"
+              required
+            >
+            <datalist id="roleSuggestions">
+              <% roleSuggestions.forEach((role) => { %>
+                <option value="<%= role %>"></option>
+              <% }) %>
+            </datalist>
+            <% if (errors.jobRole) { %>
+              <div class="invalid-feedback"><%= errors.jobRole %></div>
+            <% } %>
+          </div>
+
+          <fieldset class="mb-3">
+            <legend class="form-label">Experience level</legend>
+            <div class="segmented">
+              <% experienceLevels.forEach((level, index) => { %>
+                <input
+                  class="btn-check"
+                  type="radio"
+                  name="experienceLevel"
+                  id="level<%= index %>"
+                  value="<%= level %>"
+                  <%= form.experienceLevel === level ? "checked" : "" %>
+                  required
+                >
+                <label class="btn" for="level<%= index %>"><%= level %></label>
+              <% }) %>
+            </div>
+            <% if (errors.experienceLevel) { %>
+              <div class="field-error"><%= errors.experienceLevel %></div>
+            <% } %>
+          </fieldset>
+
+          <fieldset class="mb-4">
+            <legend class="form-label">Number of questions</legend>
+            <div class="segmented">
+              <% questionCounts.forEach((count) => { %>
+                <input
+                  class="btn-check"
+                  type="radio"
+                  name="totalQuestions"
+                  id="count<%= count %>"
+                  value="<%= count %>"
+                  <%= Number(form.totalQuestions) === count ? "checked" : "" %>
+                  required
+                >
+                <label class="btn" for="count<%= count %>"><%= count %></label>
+              <% }) %>
+            </div>
+            <% if (errors.totalQuestions) { %>
+              <div class="field-error"><%= errors.totalQuestions %></div>
+            <% } %>
+          </fieldset>
+
+          <button class="btn btn-primary w-100" type="submit">Start interview</button>
+          <p class="form-hint mt-3 mb-0">
+            <i class="fa-solid fa-microphone me-1" aria-hidden="true"></i>
+            A microphone is recommended, but you can also type your answers.
+          </p>
+        </form>
+      </section>
     </div>
   </div>
-</main>
+</div>
 
 <%- include("partials/footer") %>
