@@ -1,154 +1,255 @@
 # AI Interview Assistant
 
-An intelligent, full-stack web application designed to help job candidates practice professional technical and behavioral interviews. The assistant asks dynamic questions, captures spoken voice answers using microphone recording, transcribes speech to text with high accuracy, evaluates answers using AI models, and generates detailed analytical reports.
+A web app for practicing job interviews out loud. You pick a role, an AI interviewer asks one question at a time, and you answer with your microphone (or by typing). Each answer is transcribed, scored out of 100 and given written feedback. When the interview ends you get a report that also includes a word-level analysis of your answers, produced by a small Python script.
 
----
+The project is a server-rendered Node.js app (Express + EJS) that follows the MVC pattern and stores everything in MongoDB.
 
 ## Features
 
-- **Interactive Voice Recording**: Record answers directly from your browser with high-clarity microphone processing (Echo Cancellation, Noise Suppression, and Automatic Gain Control).
-- **Speech-to-Text Transcription**: Automatically converts uploaded audio recordings into precise text transcripts using Whisper API models (`temperature: 0` deterministic decoding).
-- **Dynamic AI Question Generation**: Generates customized, follow-up interview questions tailored to the candidate's professional background and ongoing conversation history.
-- **AI Answer Evaluation**: Analyzes candidate answers for technical accuracy, clarity, and depth, providing constructive feedback and a score (0–100) after each question.
-- **Python Speech & Text Analytics Engine**: Integrates a dedicated Python module (`child_process`) that computes vocabulary metrics (total words, unique words, and average word length).
-- **Comprehensive Evaluation Report**: Summarizes the entire session with an overall score badge, Python metrics, and detailed question-by-question breakdowns.
-- **Resilient Storage Architecture**: Supports persistent MongoDB storage while featuring an automatic in-memory fallback so the application runs smoothly even if a local database is offline.
-- **Multi-LLM & Multi-Provider Support**: Compatible with OpenAI (`gpt-4o-mini`), xAI Grok (`grok-2-latest`), and Groq (`llama-3.3-70b-versatile`) endpoints out of the box.
+- **Interview setup** – name, job role (free text with suggestions), experience level (Entry / Mid / Senior) and number of questions (3, 5 or 7). The form is validated in the browser and again on the server with Joi.
+- **AI-generated questions** – every question is generated from the role, the level and the questions and answers so far, so follow-ups build on what you said.
+- **Voice answers** – the browser records audio with the MediaRecorder API (with a timer, a discard option and an automatic stop at 5 minutes). The server sends the recording to a Whisper speech-to-text model.
+- **Typed answers** – you can switch to typing at any time. Typing is selected automatically when the browser cannot record audio.
+- **Instant feedback** – after each answer you see your answer, a 0–100 score and two to four sentences of feedback, plus the running average.
+- **Interview report** – overall score, a breakdown of every question with your answer and the feedback, and a Python-generated analysis: total words, words per answer, unique words, filler words ("basically", "you know", …) and your most repeated words. The report can be printed or saved as PDF from the browser.
+- **History** – a list of your interviews with status, progress and score. In-progress interviews can be continued, and any interview can be deleted.
+- **Persistent storage** – interviews and sessions are stored in MongoDB, so nothing is lost when the server restarts.
 
----
+## Tech stack
 
-## Technologies Used
+| Layer | Technology |
+| --- | --- |
+| Server | Node.js (20.19+), Express 5 |
+| Views | EJS templates, Bootstrap 5 (CSS only), Font Awesome, custom CSS |
+| Browser scripts | Plain JavaScript (`fetch`, `FormData`, `MediaRecorder`) |
+| Database | MongoDB with Mongoose |
+| Sessions | `express-session` with `connect-mongo` (sessions stored in MongoDB) |
+| Validation | Joi (form input), Mongoose schema rules (stored data) |
+| File uploads | Multer (in-memory, audio only, 10 MB limit) |
+| AI | Any OpenAI-compatible API. Defaults to Groq: `openai/gpt-oss-120b` for questions and feedback, `whisper-large-v3-turbo` for transcription |
+| Answer analysis | Python 3 standard library (`json`, `re`, `collections`), run from Node with `child_process.spawn` |
+| Tests | Node's built-in test runner (`node --test`) |
 
-- **Frontend**: HTML5, EJS (Embedded JavaScript Templates), Bootstrap 5, Font Awesome Icons, Vanilla CSS (`styles.css`), Web Audio `MediaRecorder` API.
-- **Backend Core**: Node.js, Express.js, Express Session (`express-session`), Multer (Multipart audio uploads).
-- **Database & Validation**: MongoDB, Mongoose ODM, Joi Schema Validation.
-- **Python Processing**: Python 3 standard library (`json`, `re`, `collections.Counter`) integrated via Node.js `child_process.spawn`.
-- **AI / ML APIs**: OpenAI Whisper (`v1/audio/transcriptions`), OpenAI Chat Completions (`v1/chat/completions`).
+## How it works
 
----
+```
+Browser                      Express server                         External
+───────                      ──────────────                         ────────
+Setup form  ── POST /interviews ──▶ validate (Joi)
+                                    generate first question ──────▶ AI chat API
+                                    save Interview ───────────────▶ MongoDB
+            ◀── redirect to /interviews/:id
 
-## Project Folder & File Directory
+Record / type ─ POST /interviews/:id/answers (multipart) ─▶
+                                    transcribe audio ─────────────▶ AI Whisper API
+                                    evaluate answer (JSON mode) ──▶ AI chat API
+                                    generate next question ───────▶ AI chat API
+                                    save answer, score, feedback ─▶ MongoDB
+            ◀── JSON { answer, score, feedback, nextQuestion, ... }
 
-```text
-AI-Interview-Assistant/
-├── app.js                         # Main Express server entry point & middleware configuration
-├── package.json                   # Project dependencies, metadata, and npm scripts
-├── .env.example                   # Template documenting required environment variables
-├── README.md                      # Project documentation
-├── controllers/
-│   ├── homeController.js          # Controller logic for rendering the welcome homepage
-│   └── interviewController.js     # Core controller orchestrating sessions, audio uploads, AI evaluation, and report rendering
-├── models/
-│   ├── interviewModel.js          # Mongoose database schemas (Interview, Question, Evaluation)
-│   └── validationSchemas.js       # Joi validation schemas for verifying interview data integrity
-├── python_modules/
-│   └── metrics.py                 # Custom Python module calculating speech and vocabulary analytics
-├── public/
-│   ├── css/
-│   │   └── styles.css             # Custom styling rules for the UI
-│   └── js/
-│       └── interview.js           # Client-side script managing microphone recording and AJAX uploads
-├── routes/
-│   ├── indexRoutes.js             # Express router definitions for the homepage (/)
-│   └── interviewRoutes.js         # Express router definitions for interview workflows (/interview)
-├── utils/
-│   ├── llmHelper.js               # Helper interacting with LLM Chat Completion APIs for dynamic questions & evaluations
-│   ├── pythonRunner.js            # Node.js helper executing python_modules/metrics.py via child_process
-│   └── whisperHelper.js           # Helper interacting with Whisper API endpoints for audio transcription
-└── views/
-    ├── index.ejs                  # Homepage EJS view template
-    ├── interview.ejs              # Interactive practice interview EJS view template
-    ├── result.ejs                 # Comprehensive evaluation report EJS view template
-    └── partials/
-        ├── header.ejs             # Reusable EJS header partial with Bootstrap and navbar
-        └── footer.ejs             # Reusable EJS footer partial
+Report      ── GET /interviews/:id/result ──▶
+                                    run python/answer_metrics.py (stdin → stdout JSON)
+            ◀── rendered report page
 ```
 
-### File-by-File Explanation
+All AI calls happen on the server, so the API key never reaches the browser. An answer is saved only after the transcription, the evaluation and the next question have all succeeded. If any AI call fails, nothing is saved and the page shows the error, so you can simply try again.
 
-1. **`app.js`**: Initializes the Node.js/Express server, sets up EJS templates, configures session tracking (`express-session`), registers application routes, and connects to MongoDB (with automatic memory storage fallback).
-2. **`package.json`**: Tracks required npm packages (`express`, `mongoose`, `multer`, `dotenv`, etc.) and command scripts (`npm start`, `npm run dev`).
-3. **`.env.example`**: Provides beginner-friendly reference keys for configuring port numbers, database URLs, and API keys.
-4. **`models/interviewModel.js`**: Defines the structure of candidate interviews stored in MongoDB, including candidate names, questions asked, answers, AI feedback, and final scores.
-5. **`models/validationSchemas.js`**: Uses Joi to validate incoming candidate and question data to ensure correct types and structure.
-6. **`controllers/homeController.js`**: Renders the landing page when a user visits the root path (`/`).
-7. **`controllers/interviewController.js`**: Handles session initialization, audio upload processing, speech transcription, LLM feedback scoring, question progression, and final report compilation.
-8. **`routes/indexRoutes.js`**: Connects URL requests at `/` to `homeController`.
-9. **`routes/interviewRoutes.js`**: Connects URL requests at `/interview`, `/interview/audio`, `/interview/result`, and `/interview/reset` to `interviewController`.
-10. **`utils/llmHelper.js`**: Formulates prompts and communicates with OpenAI-compatible LLM endpoints to generate professional questions and JSON evaluations.
-11. **`utils/whisperHelper.js`**: Prepares uploaded audio buffers (`FormData`/`Blob`) and sends them to Whisper API endpoints for speech-to-text conversion.
-12. **`utils/pythonRunner.js`**: Spawns the custom Python script (`metrics.py`), passes candidate text via stdin, and parses the returned JSON metrics.
-13. **`python_modules/metrics.py`**: A clean Python program that computes word frequencies, unique word counts, and average word lengths from candidate responses.
-14. **`public/js/interview.js`**: Controls browser microphone streams, captures audio blobs, submits multipart form requests to the server, and updates the UI dynamically.
-15. **`public/css/styles.css`**: Provides custom visual tokens and styling adjustments.
-16. **`views/*.ejs`**: Presentation templates that render responsive HTML layouts for the homepage, interview screen, and evaluation report.
+### Who can see an interview
 
----
+There are no user accounts. When you start an interview, its ID is added to your session, which lives in MongoDB and is identified by a cookie in your browser for 30 days. The history page only lists the interviews in your session, and every `/interviews/:id` route checks that the ID belongs to your session before loading it (otherwise it returns 404). A different browser or device cannot open your interviews, and clearing your cookies hides them.
 
-## Step-by-Step Installation Instructions
+## Project structure
 
-### 1. Prerequisites
-Ensure you have the following installed on your computer:
-- **Node.js** (v18 or higher): [Download Node.js](https://nodejs.org/)
-- **Python** (v3.8 or higher): [Download Python](https://www.python.org/)
-- *(Optional)* **MongoDB**: [Download MongoDB Community Server](https://www.mongodb.com/try/download/community) (If MongoDB is not installed or running, the application will automatically use its built-in in-memory fallback storage).
+```
+AI-Interview-Assistant/
+├── app.js                         Starts the app: checks settings, connects to MongoDB, sets up middleware and routes
+├── config.js                      Reads all settings from .env in one place
+├── routes/
+│   └── interviewRoutes.js         Every URL of the app and the middleware/controller that handles it
+├── controllers/
+│   └── interviewController.js     Request handlers: setup page, create, answer, finish, report, history, delete
+├── models/
+│   └── interviewModel.js          Interview schema plus helper methods (current question, average score)
+├── validators/
+│   └── interviewValidator.js      Joi rules for the setup form and typed answers
+├── middleware/
+│   ├── loadInterview.js           Finds the interview from :id and checks it belongs to this session
+│   ├── audioUpload.js             Multer setup for audio uploads (type and size checks)
+│   └── errorHandlers.js           404 handler and the central error handler (HTML or JSON)
+├── services/
+│   ├── aiService.js               Talks to the AI API: generate question, evaluate answer, transcribe audio
+│   └── metricsService.js          Runs the Python script and returns its JSON output
+├── python/
+│   └── answer_metrics.py          Word counts, filler words and repeated words for the report
+├── utils/
+│   ├── createError.js             Creates an Error with an HTTP status code
+│   └── viewHelpers.js             Score colour level, score summary text and date formatting for views
+├── views/
+│   ├── partials/header.ejs        <head>, navigation bar and opening <main>
+│   ├── partials/footer.ejs        Footer and the shared script
+│   ├── home.ejs                   Landing page with the setup form
+│   ├── interview.ejs              Question screen with the record / type / feedback states
+│   ├── result.ejs                 Interview report
+│   ├── history.ejs                List of your interviews
+│   └── error.ejs                  404 and error page
+├── public/
+│   ├── css/styles.css             All custom styles
+│   ├── js/main.js                 Confirm dialogs, loading buttons and print (used on every page)
+│   ├── js/interview.js            Recording, uploading answers and updating the interview screen
+│   └── favicon.svg
+├── tests/                         Unit tests for the model, validator, AI response parsing and Python script
+├── .env.example                   Template for your .env file
+└── package.json
+```
 
-### 2. Clone the Repository
-Open a terminal and clone the project:
+### Data model
+
+One collection, `interviews`, holds each interview with its questions embedded:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `candidateName` | String | 2–60 characters |
+| `jobRole` | String | 2–80 characters |
+| `experienceLevel` | String | `Entry level`, `Mid level` or `Senior` |
+| `totalQuestions` | Number | 3, 5 or 7 |
+| `questions` | Array | `{ question, answer, answerType: "voice" \| "text", score, feedback }` |
+| `overallScore` | Number | Rounded average of answered questions, `null` until the first answer |
+| `status` | String | `in-progress` or `completed` |
+| `createdAt`, `updatedAt` | Date | Added by Mongoose timestamps |
+
+The last question in `questions` without an answer is the current question. `connect-mongo` creates a second collection, `sessions`, for login-free sessions.
+
+### Routes
+
+| Method | Path | What it does | Response |
+| --- | --- | --- | --- |
+| GET | `/` | Landing page with the setup form | HTML |
+| POST | `/interviews` | Validates the form, generates question 1, saves the interview | Redirect to `/interviews/:id` (form with errors on failure) |
+| GET | `/interviews` | History of this session's interviews | HTML |
+| GET | `/interviews/:id` | Current question (redirects to the report if finished) | HTML |
+| POST | `/interviews/:id/answers` | Accepts an `audio` file **or** an `answer` text field (multipart). Evaluates it and prepares the next question | JSON |
+| POST | `/interviews/:id/finish` | Ends the interview early and keeps only answered questions | Redirect to report |
+| GET | `/interviews/:id/result` | Report with scores, feedback and Python analysis | HTML |
+| POST | `/interviews/:id/delete` | Deletes the interview | Redirect to `/interviews` |
+
+Example success response from `POST /interviews/:id/answers`:
+
+```json
+{
+  "answer": "I would use a token bucket per API key and keep the counters in Redis...",
+  "score": 81,
+  "scoreLevel": "good",
+  "feedback": "You explained the main idea clearly. Add a concrete example...",
+  "overallScore": 76,
+  "nextQuestion": "How would you test that rate limiter?",
+  "questionNumber": 3
+}
+```
+
+`nextQuestion` is `null` after the last question. Errors come back as `{ "message": "..." }` with a matching status code: 400 (invalid input or upload), 404 (not your interview), 409 (interview already finished), 422 (recording had no clear speech) or 502 (the AI service failed).
+
+## Getting started
+
+### Prerequisites
+
+- **Node.js 20.19 or newer** (22 LTS recommended)
+- **Python 3.8 or newer**, available as `python` on Windows or `python3` on macOS/Linux
+- **MongoDB**, either a local MongoDB Community Server or a free MongoDB Atlas cluster
+- **An AI API key**. A free [Groq](https://console.groq.com/keys) key covers both chat and transcription
+
+### 1. Install
+
 ```bash
 git clone https://github.com/kunal5556/AI-Interview-Assistant.git
 cd AI-Interview-Assistant
-```
-
-### 3. Install Node.js Dependencies
-Install all required packages using npm:
-```bash
 npm install
 ```
 
-### 4. Configure Environment Variables
-Create a file named `.env` in the root folder (or copy `.env.example`):
+No Python packages are needed. The script only uses the standard library.
+
+### 2. Configure environment variables
+
+Copy the template and fill it in:
+
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` in a text editor and set your values:
-```env
-PORT=3000
-MONGODB_URI=mongodb://127.0.0.1:27017/ai_interview_assistant
-SESSION_SECRET=ai_interview_assistant_secret
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `SESSION_SECRET` | Yes | – | Signs the session cookie. Use a long random string |
+| `AI_API_KEY` | Yes | – | API key for the AI provider |
+| `MONGODB_URI` | No | `mongodb://127.0.0.1:27017/ai_interview_assistant` | MongoDB connection string |
+| `PORT` | No | `3000` | Port the server listens on |
+| `AI_BASE_URL` | No | `https://api.groq.com/openai/v1` | Base URL of any OpenAI-compatible API |
+| `AI_CHAT_MODEL` | No | `openai/gpt-oss-120b` | Model for questions and feedback |
+| `AI_TRANSCRIPTION_MODEL` | No | `whisper-large-v3-turbo` | Speech-to-text model |
+| `PYTHON_COMMAND` | No | `python` (Windows) / `python3` (others) | Command used to run the analysis script |
+| `NODE_ENV` | No | – | Set to `production` when deployed behind HTTPS (enables secure cookies) |
 
-# AI Provider API Key (Supports OpenAI, xAI Grok, or Groq)
-OPENAI_API_KEY=your_openai_api_key_here
-LLM_MODEL=gpt-4o-mini
+To generate a session secret:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-*(Tip: You can also configure `GROK_API_KEY` for xAI Grok or `GROQ_API_KEY` for Groq).*
+**Using OpenAI instead of Groq:** set `AI_BASE_URL=https://api.openai.com/v1`, `AI_CHAT_MODEL` to one of the chat models your OpenAI account can use, and `AI_TRANSCRIPTION_MODEL=whisper-1`. The provider must support both `/chat/completions` with `response_format: json_object` and `/audio/transcriptions`.
 
----
+### 3. Start MongoDB
 
-## How to Run the Application
+- **Local:** start the MongoDB service, and the default `MONGODB_URI` works as is.
+- **Atlas:** create a free cluster, add a database user, allow your IP under *Network Access*, and paste the connection string into `MONGODB_URI`.
 
-### Development Mode (with automatic reload on file changes)
+The database and collections are created automatically on first use.
+
+### 4. Run
+
 ```bash
 npm run dev
 ```
 
-### Production Mode
+This uses `node --watch` and restarts when a `.js` file changes. For a normal start, use:
+
 ```bash
 npm start
 ```
 
-Once the server starts, open your web browser and visit:
-- **Homepage**: [http://localhost:3000](http://localhost:3000)
-- **Practice Interview Screen**: [http://localhost:3000/interview](http://localhost:3000/interview)
-- **Evaluation Report**: [http://localhost:3000/interview/result](http://localhost:3000/interview/result)
+Then open <http://localhost:3000>.
 
----
+If a required setting is missing or MongoDB cannot be reached, the server stops with a message that names the problem.
 
-## Usage Walkthrough
+### 5. Run the tests
 
-1. **Start**: Click **Start Interview** on the homepage to open the Practice Interview screen.
-2. **Record**: Read the AI-generated interview question and click **Record Answer**. Speak your answer clearly into your microphone, then click **Stop Recording**.
-3. **Review & Evaluate**: The app automatically uploads and transcribes your audio, evaluates your answer, displays constructive AI feedback with a score, and prepares the next question.
-4. **Finish & Report**: Click **Finish & View Results** at any time to inspect your complete report, including question breakdowns, scores, and Python speech analytics.
+```bash
+npm test
+```
+
+The tests cover the interview model methods, the Joi validators, AI response parsing and the Python analysis script. They do not need MongoDB or an API key, but they do need Python.
+
+## Using the app
+
+1. Fill in the setup form on the home page and press **Start interview**.
+2. Press **Start recording**, answer, then **Stop and submit**. Use **Discard** to start over, or **Type your answer instead** to write it.
+3. Read the score and feedback, then go to the **Next question**.
+4. After the last question, open **View your report**. You can also press **End interview** at any point to get a report of the questions answered so far.
+5. Find past interviews under **History**.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `Missing required settings: ...` on start | Create `.env` from `.env.example` and set `SESSION_SECRET` and `AI_API_KEY`. |
+| `Could not connect to MongoDB` | Start MongoDB, or check the Atlas connection string, password and IP access list. |
+| "The AI service returned an error: Invalid API Key" | Check `AI_API_KEY` and that `AI_BASE_URL` belongs to the same provider. |
+| "...model ... does not exist" or a rate-limit message | Change `AI_CHAT_MODEL` / `AI_TRANSCRIPTION_MODEL` to models your account can use, or wait for the limit to reset. |
+| Recording button says microphone access was blocked | Allow the microphone for the site in your browser settings. Browsers only allow recording on `https://` pages or `localhost`. Opening the app via a LAN IP over plain HTTP switches it to typed answers. |
+| "We couldn't make out an answer in that recording" | The transcript was shorter than three words. Speak closer to the microphone and record again. |
+| Report says the answer analysis could not run | Python is not installed or not on the PATH. Install Python 3, or set `PYTHON_COMMAND` to its full path. |
+| History is empty after switching browser | Interviews are tied to the browser session. There are no accounts, so they cannot be moved to another device. |
+
+## Limitations
+
+- There are no user accounts. Interview history is tied to one browser's session cookie for 30 days.
+- The app cannot work without an AI provider: question generation, transcription and scoring all depend on it.
+- Scores and feedback come from a language model and should be treated as guidance, not a precise grade.
+- There is no rate limiting. If the app is public, anyone using it consumes your AI quota.
