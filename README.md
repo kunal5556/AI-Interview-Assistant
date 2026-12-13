@@ -190,7 +190,7 @@ cp .env.example .env
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `SESSION_SECRET` | Yes | – | Signs the session cookie. Use a long random string |
-| `AI_API_KEY` | Yes | – | API key for the AI provider |
+| `AI_API_KEY` | For interviews | – | API key for the AI provider. Without it the app still starts, but new interviews and answers are disabled |
 | `MONGODB_URI` | No | `mongodb://127.0.0.1:27017/ai_interview_assistant` | MongoDB connection string |
 | `PORT` | No | `3000` | Port the server listens on |
 | `AI_BASE_URL` | No | `https://api.groq.com/openai/v1` | Base URL of any OpenAI-compatible API |
@@ -228,7 +228,7 @@ npm start
 
 Then open <http://localhost:3000>.
 
-If a required setting is missing or MongoDB cannot be reached, the server stops with a message that names the problem.
+If `SESSION_SECRET` is missing or MongoDB cannot be reached, the server stops with a message that names the problem. If only `AI_API_KEY` is missing, the server starts with a warning: the home page shows a notice and disables **Start interview**, while history and existing reports keep working.
 
 ### 5. Run the tests
 
@@ -236,7 +236,7 @@ If a required setting is missing or MongoDB cannot be reached, the server stops 
 npm test
 ```
 
-The tests cover the interview model methods, the Joi validators, AI response parsing and the Python analysis script. They do not need MongoDB or an API key, but they do need Python.
+The tests cover the interview model methods, the Joi validators, AI response parsing, the missing-key check and the Python analysis script. They do not need MongoDB or an API key, but they do need Python.
 
 ## Using the app
 
@@ -250,7 +250,8 @@ The tests cover the interview model methods, the Joi validators, AI response par
 
 | Problem | Fix |
 | --- | --- |
-| `Missing required settings: ...` on start | Create `.env` from `.env.example` and set `SESSION_SECRET` and `AI_API_KEY`. |
+| `Missing required setting: SESSION_SECRET` on start | Create `.env` from `.env.example` and set `SESSION_SECRET`. |
+| "Interviews can't start yet because no AI API key is set" | Add `AI_API_KEY` to `.env` (or to the hosting platform's environment settings) and restart the server. |
 | `Could not connect to MongoDB` | Start MongoDB, or check the Atlas connection string, password and IP access list. |
 | "The AI service returned an error: Invalid API Key" | Check `AI_API_KEY` and that `AI_BASE_URL` belongs to the same provider. |
 | "...model ... does not exist" or a rate-limit message | Change `AI_CHAT_MODEL` / `AI_TRANSCRIPTION_MODEL` to models your account can use, or wait for the limit to reset. |
@@ -263,6 +264,6 @@ The tests cover the interview model methods, the Joi validators, AI response par
 ## Limitations
 
 - There are no user accounts. Interview history is tied to one browser's session cookie for 30 days.
-- The app cannot work without an AI provider: question generation, transcription and scoring all depend on it.
+- Interviews need an AI provider: question generation, transcription and scoring all depend on it. Without a key, only history and existing reports are available.
 - Scores and feedback come from a language model and should be treated as guidance, not a precise grade.
 - Rate limits are per IP address. Many users behind one network (for example a college Wi-Fi) share the same limit, and the provider's own free-tier limits still apply on top.
