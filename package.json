@@ -1,24 +1,33 @@
 {
   "name": "ai-interview-assistant",
-  "version": "1.0.0",
-  "description": "A web application for practicing interview skills.",
+  "version": "2.0.0",
+  "description": "Mock interview practice app with AI-generated questions, voice answers, instant feedback and a Python-based answer report.",
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "dev": "nodemon app.js"
+    "dev": "node --watch app.js",
+    "test": "node --test"
   },
-  "keywords": [],
+  "keywords": [
+    "interview",
+    "express",
+    "mongodb",
+    "speech-to-text"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "dependencies": {
+    "connect-mongo": "^6.0.0",
     "dotenv": "^17.4.2",
     "ejs": "^6.0.1",
     "express": "^5.2.1",
     "express-session": "^1.19.0",
-    "joi": "^18.2.3",
-    "mongoose": "^9.7.4",
-    "multer": "^2.2.0",
-    "nodemon": "^3.1.14"
+    "joi": "^18.3.2",
+    "mongoose": "^9.13.4",
+    "multer": "^2.5.0"
   }
 }

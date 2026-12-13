@@ -1,45 +1,78 @@
-require("dotenv").config();
-
-const express = require("express");
-const session = require("express-session");
-const mongoose = require("mongoose");
 const path = require("path");
-const indexRoutes = require("./routes/indexRoutes");
+const express = require("express");
+const mongoose = require("mongoose");
+const session = require("express-session");
+const { MongoStore } = require("connect-mongo");
+const { config, getMissingSettings } = require("./config");
 const interviewRoutes = require("./routes/interviewRoutes");
+const { notFound, errorHandler } = require("./middleware/errorHandlers");
+const viewHelpers = require("./utils/viewHelpers");
+
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 const app = express();
-const port = process.env.PORT || 3000;
-const mongoUri =
-  process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/ai_interview_assistant";
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
+Object.assign(app.locals, viewHelpers);
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET || "ai_interview_assistant_secret",
-    resave: false,
-    saveUninitialized: true,
-    cookie: { secure: false }
-  })
-);
-app.use(express.static(path.join(__dirname, "public")));
-app.use("/", indexRoutes);
-app.use("/interview", interviewRoutes);
+if (config.isProduction) {
+  app.set("trust proxy", 1);
+}
 
-mongoose.set("bufferCommands", false);
-
-mongoose
-  .connect(mongoUri, { serverSelectionTimeoutMS: 2000 })
-  .then(() => {
+const connectToDatabase = async () => {
+  try {
+    await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000 });
     console.log("Connected to MongoDB");
-  })
-  .catch(() => {
-    console.log("MongoDB unavailable: Running with in-memory storage fallback");
+  } catch (error) {
+    console.error(`Could not connect to MongoDB: ${error.message}`);
+    console.error("Make sure MongoDB is running and MONGODB_URI in .env is correct.");
+    process.exit(1);
+  }
+};
+
+const setUpMiddlewareAndRoutes = () => {
+  app.use(express.static(path.join(__dirname, "public")));
+  app.use(express.urlencoded({ extended: false }));
+  app.use(
+    session({
+      secret: config.sessionSecret,
+      resave: false,
+      saveUninitialized: false,
+      store: MongoStore.create({ client: mongoose.connection.getClient() }),
+      cookie: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: config.isProduction,
+        maxAge: THIRTY_DAYS_MS
+      }
+    })
+  );
+  app.use((req, res, next) => {
+    res.locals.currentPath = req.path;
+    next();
   });
 
-app.listen(port, () => {
-  console.log(`Server is running on http://localhost:${port}`);
-});
+  app.use("/", interviewRoutes);
+  app.use(notFound);
+  app.use(errorHandler);
+};
+
+const startServer = async () => {
+  const missingSettings = getMissingSettings();
+
+  if (missingSettings.length > 0) {
+    console.error(`Missing required settings: ${missingSettings.join(", ")}`);
+    console.error("Copy .env.example to .env and fill in the values, then start the server again.");
+    process.exit(1);
+  }
+
+  await connectToDatabase();
+  setUpMiddlewareAndRoutes();
+
+  app.listen(config.port, () => {
+    console.log(`Server running at http://localhost:${config.port}`);
+  });
+};
+
+startServer();
