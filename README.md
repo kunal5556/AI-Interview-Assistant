@@ -14,6 +14,7 @@ The project is a server-rendered Node.js app (Express + EJS) that follows the MV
 - **Interview report** – overall score, a breakdown of every question with your answer and the feedback, and a Python-generated analysis: total words, words per answer, unique words, filler words ("basically", "you know", …) and your most repeated words. The report can be printed or saved as PDF from the browser.
 - **History** – a list of your interviews with status, progress and score. In-progress interviews can be continued, and any interview can be deleted.
 - **Persistent storage** – interviews and sessions are stored in MongoDB, so nothing is lost when the server restarts.
+- **Rate limiting** – each IP address can start at most 10 interviews and submit at most 40 answers every 15 minutes, so one visitor can't use up the AI quota.
 
 ## Tech stack
 
@@ -26,6 +27,7 @@ The project is a server-rendered Node.js app (Express + EJS) that follows the MV
 | Sessions | `express-session` with `connect-mongo` (sessions stored in MongoDB) |
 | Validation | Joi (form input), Mongoose schema rules (stored data) |
 | File uploads | Multer (in-memory, audio only, 10 MB limit) |
+| Rate limiting | `express-rate-limit` on the two routes that call the AI |
 | AI | Any OpenAI-compatible API. Defaults to Groq: `openai/gpt-oss-120b` for questions and feedback, `whisper-large-v3-turbo` for transcription |
 | Answer analysis | Python 3 standard library (`json`, `re`, `collections`), run from Node with `child_process.spawn` |
 | Tests | Node's built-in test runner (`node --test`) |
@@ -75,6 +77,7 @@ AI-Interview-Assistant/
 ├── middleware/
 │   ├── loadInterview.js           Finds the interview from :id and checks it belongs to this session
 │   ├── audioUpload.js             Multer setup for audio uploads (type and size checks)
+│   ├── rateLimiters.js            Per-IP limits for starting interviews and submitting answers
 │   └── errorHandlers.js           404 handler and the central error handler (HTML or JSON)
 ├── services/
 │   ├── aiService.js               Talks to the AI API: generate question, evaluate answer, transcribe audio
@@ -146,7 +149,16 @@ Example success response from `POST /interviews/:id/answers`:
 }
 ```
 
-`nextQuestion` is `null` after the last question. Errors come back as `{ "message": "..." }` with a matching status code: 400 (invalid input or upload), 404 (not your interview), 409 (interview already finished), 422 (recording had no clear speech) or 502 (the AI service failed).
+`nextQuestion` is `null` after the last question. Errors come back as `{ "message": "..." }` with a matching status code: 400 (invalid input or upload), 404 (not your interview), 409 (interview already finished), 422 (recording had no clear speech), 429 (rate limit reached, see below) or 502 (the AI service failed).
+
+### Rate limits
+
+| Route | Limit per IP address | Why |
+| --- | --- | --- |
+| `POST /interviews` | 10 every 15 minutes | Each new interview makes one AI call |
+| `POST /interviews/:id/answers` | 40 every 15 minutes | Each answer makes up to three AI calls (transcribe, evaluate, next question) |
+
+When a limit is reached, the app shows a "Too many requests" page (or a JSON message on the interview screen) and sends a `Retry-After` header. The counters are kept in the server's memory, so they reset when the server restarts. To change the limits, edit the numbers in `middleware/rateLimiters.js`.
 
 ## Getting started
 
@@ -193,7 +205,7 @@ To generate a session secret:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-**Using OpenAI instead of Groq:** set `AI_BASE_URL=https://api.openai.com/v1`, `AI_CHAT_MODEL` to one of the chat models your OpenAI account can use, and `AI_TRANSCRIPTION_MODEL=whisper-1`. The provider must support both `/chat/completions` with `response_format: json_object` and `/audio/transcriptions`.
+**Using OpenAI instead of Groq:** set `AI_BASE_URL=https://api.openai.com/v1`, `AI_CHAT_MODEL` to one of the chat models your OpenAI account can use, and `AI_TRANSCRIPTION_MODEL=whisper-1`. The provider must support both `/chat/completions` with `response_format: json_object` and `/audio/transcriptions`. Google Gemini's OpenAI-compatible API does not provide `/audio/transcriptions`, so it can't be used without changing `services/aiService.js`.
 
 ### 3. Start MongoDB
 
@@ -245,6 +257,7 @@ The tests cover the interview model methods, the Joi validators, AI response par
 | Recording button says microphone access was blocked | Allow the microphone for the site in your browser settings. Browsers only allow recording on `https://` pages or `localhost`. Opening the app via a LAN IP over plain HTTP switches it to typed answers. |
 | "We couldn't make out an answer in that recording" | The transcript was shorter than three words. Speak closer to the microphone and record again. |
 | Report says the answer analysis could not run | Python is not installed or not on the PATH. Install Python 3, or set `PYTHON_COMMAND` to its full path. |
+| "Too many requests" | You hit a rate limit. Wait about 15 minutes, or raise the limits in `middleware/rateLimiters.js` for local testing. |
 | History is empty after switching browser | Interviews are tied to the browser session. There are no accounts, so they cannot be moved to another device. |
 
 ## Limitations
@@ -252,4 +265,4 @@ The tests cover the interview model methods, the Joi validators, AI response par
 - There are no user accounts. Interview history is tied to one browser's session cookie for 30 days.
 - The app cannot work without an AI provider: question generation, transcription and scoring all depend on it.
 - Scores and feedback come from a language model and should be treated as guidance, not a precise grade.
-- There is no rate limiting. If the app is public, anyone using it consumes your AI quota.
+- Rate limits are per IP address. Many users behind one network (for example a college Wi-Fi) share the same limit, and the provider's own free-tier limits still apply on top.
